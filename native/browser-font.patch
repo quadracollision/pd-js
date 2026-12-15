@@ -1,0 +1,21 @@
+--- a/src/s_main.c
++++ b/src/s_main.c
+@@ -131,10 +131,18 @@
+     /* here are actual measured font sizes; they are overwritten from the
+     GUI if/when the GUI starts up. */
+ static t_fontinfo sys_gotfonts[NZOOM][NFONT]  = {
++/* Measured with Pd's fit_font_into_metrics and DejaVu Sans Mono Bold in Tk. */
++#if defined(PD_BROWSER)
++  {{8, 5, 10}, {10, 6, 13}, {12, 7, 15}, {16, 10, 19}, {24, 14, 29},
++    {37, 22, 44}},
++  {{17, 10, 21}, {20, 12, 24}, {24, 14, 29}, {32, 19, 38}, {47, 28, 56},
++    {73, 44, 86}}
++#else
+   {{8,  5, 11},  {10,  6, 13},  {12,  7, 16},  {16, 10, 19},  {24, 14, 29},
+     {36, 22, 44}},
+   {{16, 10, 22},  {20, 12, 26},  {24, 14, 32},  {32, 20, 38},  {48, 28, 58},
+     {72, 44, 88}}
++#endif
+ };
+ 
+ /* here are some measured font size structs for example:

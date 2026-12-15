@@ -1,0 +1,93 @@
+--- a/src/m_binbuf.c
++++ b/src/m_binbuf.c
+@@ -585,6 +585,37 @@
+ #define SMALLMSG 5
+ #define HUGEMSG 1000
+ 
++#ifdef PD_BROWSER
++/* Track the file evaluator separately from binbufs invoked by its messages. */
++typedef struct _browser_source
++{
++    const t_binbuf *buffer;
++    const t_atom *cursor;
++    const char *directory, *name;
++    int statement;
++} t_browser_source;
++
++static t_browser_source *browser_source;
++
++int pd_browser_source_position(const char **directory, const char **name)
++{
++    if (!browser_source)
++        return -1;
++    *directory = browser_source->directory;
++    *name = browser_source->name;
++    return browser_source->statement;
++}
++
++static void browser_source_advance(t_browser_source *source, const t_atom *at)
++{
++    if (!source)
++        return;
++    while (source->cursor < at)
++        if ((source->cursor++)->a_type == A_SEMI)
++            source->statement++;
++}
++#endif
++
+ void binbuf_eval(const t_binbuf *x, t_pd *target, int argc, const t_atom *argv)
+ {
+     t_atom smallstack[SMALLMSG], *mstack, *msp;
+@@ -592,6 +623,10 @@
+     int ac = x->b_n;
+     int nargs, maxnargs = 0;
+     t_pd *initial_target = target;
++#ifdef PD_BROWSER
++    t_browser_source *source = (browser_source && browser_source->buffer == x
++        ? browser_source : NULL);
++#endif
+ 
+     if (ac <= SMALLMSG)
+         mstack = smallstack;
+@@ -644,6 +679,9 @@
+             while (ac && (at->a_type == A_SEMI || at->a_type == A_COMMA))
+                 ac--,  at++;
+             if (!ac) break;
++#ifdef PD_BROWSER
++            browser_source_advance(source, at);
++#endif
+             if (at->a_type == A_DOLLAR)
+             {
+                 if (at->a_w.w_index <= 0 || at->a_w.w_index > argc)
+@@ -687,6 +725,9 @@
+             }
+         }
+         if (!ac) break;
++#ifdef PD_BROWSER
++        browser_source_advance(source, at);
++#endif
+         nargs = 0;
+         nexttarget = target;
+         while (1)
+@@ -1494,10 +1535,21 @@
+             binbuf_free(b);
+             b = newb;
+         }
++#ifdef PD_BROWSER
++        t_browser_source *previous_source = browser_source;
++        t_browser_source source = {b, b->b_vec, dir->s_name, name->s_name, 0};
++        browser_source = import ? NULL : &source;
++#endif
+         binbuf_eval(b, 0, 0, 0);
++#ifdef PD_BROWSER
++        browser_source = NULL;
++#endif
+             /* avoid crashing if no canvas was created by binbuf eval */
+         if (s__X.s_thing && *s__X.s_thing == canvas_class)
+             canvas_initbang((t_canvas *)(s__X.s_thing)); /* JMZ*/
++#ifdef PD_BROWSER
++        browser_source = previous_source;
++#endif
+         gensym("#A")->s_thing = bounda;
+         s__N.s_thing = boundn;
+     }

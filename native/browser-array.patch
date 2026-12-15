@@ -1,0 +1,43 @@
+--- a/src/g_array.c
++++ b/src/g_array.c
+@@ -536,6 +536,40 @@
+     }
+ }
+ 
++#ifdef PD_BROWSER
++int pd_browser_garray_keep(t_garray *x)
++{
++    return x->x_saveit;
++}
++
++int pd_browser_garray_dialog(t_garray *x, t_symbol *name, int size,
++    int flags, int deleteit)
++{
++    t_array *array = garray_getarray(x);
++    if (!array)
++        return 0;
++    if (!deleteit && size != array->a_n)
++    {
++        /* Resize first so an allocation failure leaves the graph and the
++           array's other settings intact. */
++        array_resize_and_redraw(array, x->x_glist, size);
++        if (array->a_n != size)
++            return 0;
++        if (x->x_usedindsp)
++            canvas_update_dsp();
++        int filestyle = (flags & 6) >> 1;
++        int style = filestyle == 0 ? PLOTSTYLE_POLY :
++            filestyle == 1 ? PLOTSTYLE_POINTS : filestyle;
++        t_scalar *sc = x->x_scalar;
++        if (style == template_getfloat(template_findbyname(sc->sc_template),
++                gensym("style"), sc->sc_vec, 1))
++            garray_fittograph(x, size, style);
++    }
++    garray_arraydialog(x, name, size, flags, deleteit);
++    return 1;
++}
++#endif
++
+ /* jsarlo { */
+ static void garray_arrayviewlist_fillpage(t_garray *x,
+                                    t_float fPage,

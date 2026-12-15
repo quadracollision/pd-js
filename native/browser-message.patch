@@ -1,0 +1,79 @@
+--- a/src/g_text.c
++++ b/src/g_text.c
+@@ -373,6 +373,9 @@
+     t_messresponder m_messresponder;
+     t_glist *m_glist;
+     t_clock *m_clock;
++#ifdef PD_BROWSER
++    int m_clicked;
++#endif
+ } t_message;
+ 
+ static t_class *messresponder_class;
+@@ -499,13 +502,22 @@
+             "itemconfigure",
+             buf,
+             "-width", MESSAGE_CLICK_WIDTH);
++#ifndef PD_BROWSER
+         clock_delay(x->m_clock, 120);
+-    }
++#endif
++    }
++#ifdef PD_BROWSER
++    x->m_clicked = 1;
++    clock_delay(x->m_clock, 120);
++#endif
+     message_float(x, 0);
+ }
+ 
+ static void message_tick(t_message *x)
+ {
++#ifdef PD_BROWSER
++    x->m_clicked = 0;
++#endif
+     t_rtext *y = glist_getrtext(x->m_glist, &x->m_text, 0);
+     if (glist_isvisible(x->m_glist) && y)
+     {
+@@ -577,6 +600,21 @@
+     else return (t_pd *)&((t_message *)x)->m_messresponder.mr_pd;
+ }
+ 
++#ifdef PD_BROWSER
++extern void pd_browser_draw_draft(t_glist *, t_text *, const char *, int, int, int);
++
++void pd_browser_draw_new_box(t_glist *canvas, int type, int x, int y,
++    const char *text)
++{
++    t_message draft = {0};
++    draft.m_text.te_pd = type == T_MESSAGE ? message_class : text_class;
++    draft.m_text.te_type = type;
++    draft.m_text.te_xpix = x;
++    draft.m_text.te_ypix = y;
++    pd_browser_draw_draft(canvas, &draft.m_text, text, 0, 1, type == T_MESSAGE);
++}
++#endif
++
+ /* ---------------------- the "atom" text item ------------------------ */
+ 
+ #define ATOM_LABELLEFT 0
+@@ -1605,6 +1617,11 @@
+     else if (x->te_type == T_MESSAGE)
+     {
+         char *tags[] = {tagR, "msg"};
++        int border_width = glist->gl_zoom;
++#ifdef PD_BROWSER
++        if (((t_message *)x)->m_clicked)
++            border_width = MESSAGE_CLICK_WIDTH;
++#endif
+         corner = ((y2-y1)/4);
+         if (corner > 10*glist->gl_zoom)
+             corner = 10*glist->gl_zoom; /* looks bad if too big */
+@@ -1613,7 +1630,7 @@
+                 glist_getcanvas(glist), "create", "line",
+                 x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,
+                 x2+corner, y2,  x1, y2,  x1, y1,
+-                "-width", glist->gl_zoom,
++                "-width", border_width,
+                 "-fill", THISGUI->i_foregroundcolor,
+                 "-capstyle", "projecting",
+                 "-tags", 2, tags);

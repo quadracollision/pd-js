@@ -1,0 +1,39 @@
+--- a/src/x_gui.c
++++ b/src/x_gui.c
+@@ -245,6 +245,10 @@
+     gfxstub_deleteforkey(key);
+ }
+ 
++#ifdef PD_BROWSER
++extern void pd_browser_dialog(const char *receiver, const char *path, int mode);
++#endif
++
+ /* -------------------------- openpanel ------------------------------ */
+ 
+ static t_class *openpanel_class;
+@@ -274,8 +278,12 @@
+ static void openpanel_symbol(t_openpanel *x, t_symbol *s)
+ {
+     const char *path = (s && s->s_name) ? s->s_name : "\"\"";
++#ifdef PD_BROWSER
++    pd_browser_dialog(x->x_s->s_name, path, x->x_mode);
++#else
+     pdgui_vmess("pdtk_openpanel", "ssic",
+         x->x_s->s_name, path, x->x_mode, glist_getcanvas(x->x_canvas));
++#endif
+ }
+ 
+ static void openpanel_bang(t_openpanel *x)
+@@ -338,8 +346,12 @@
+ static void savepanel_symbol(t_savepanel *x, t_symbol *s)
+ {
+     const char *path = (s && s->s_name) ? s->s_name : "\"\"";
++#ifdef PD_BROWSER
++    pd_browser_dialog(x->x_s->s_name, path, 3);
++#else
+     pdgui_vmess("pdtk_savepanel", "ssc",
+         x->x_s->s_name, path, glist_getcanvas(x->x_canvas));
++#endif
+ }
+ 
+ static void savepanel_bang(t_savepanel *x)

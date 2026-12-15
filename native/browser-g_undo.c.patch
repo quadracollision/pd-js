@@ -1,0 +1,15 @@
+--- a/src/g_undo.c
++++ b/src/g_undo.c
+@@ -238,6 +238,12 @@
+     case UNDO_ARRANGE:      return canvas_undo_arrange(x, udo->data, action);      //arrange
+     case UNDO_CANVAS_APPLY: return canvas_undo_canvas_apply(x, udo->data, action); //canvas apply
+     case UNDO_CREATE:       return canvas_undo_create(x, udo->data, action);       //create
++#ifdef PD_BROWSER
++    case UNDO_BROWSER_TEXT: {
++        extern int pd_browser_undo_text(t_canvas *, void *, int);
++        return pd_browser_undo_text(x, udo->data, action);
++    }
++#endif
+     case UNDO_RECREATE:     return canvas_undo_recreate(x, udo->data, action);     //recreate
+     case UNDO_FONT:         return canvas_undo_font(x, udo->data, action);         //font
+     case UNDO_OBJECT_STATE: return canvas_undo_objectstate(x, udo->data, action);  //font

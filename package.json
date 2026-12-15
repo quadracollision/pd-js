@@ -1,0 +1,10 @@
+{
+  "name": "pd-js",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash scripts/build-engine.sh",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}

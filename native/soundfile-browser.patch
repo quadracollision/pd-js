@@ -1,0 +1,179 @@
+--- a/src/d_soundfile.c
++++ b/src/d_soundfile.c
+@@ -1789,6 +1789,10 @@
+ #endif
+ } t_readsf;
+ 
++#ifdef PD_BROWSER
++#include "soundfile-browser.inc"
++#endif
++
+ /* ----- the child thread which performs file I/O ----- */
+ 
+     /** thread state debug prints to stderr */
+@@ -2158,7 +2162,9 @@
+ #ifdef PDINSTANCE
+     x->x_pd_this = pd_this;
+ #endif
++#ifndef PD_BROWSER
+     pthread_create(&x->x_childthread, 0, readsf_child_main, x);
++#endif
+     return x;
+ }
+ 
+@@ -2169,6 +2175,9 @@
+ 
+ static t_int *readsf_perform(t_int *w)
+ {
++#ifdef PD_BROWSER
++    return browser_readsf_perform(w);
++#else
+     t_readsf *x = (t_readsf *)(w[1]);
+     int vecsize = x->x_vecsize, nchans = x->x_nchannels, i;
+     size_t j;
+@@ -2243,6 +2252,7 @@
+                 *fp++ = 0;
+     }
+     return w + 2;
++#endif
+ }
+ 
+     /** start making output.  If we're in the "startup" state change
+@@ -2259,8 +2269,12 @@
+ {
+     pthread_mutex_lock(&x->x_mutex);
+     x->x_state = STATE_IDLE;
++#ifdef PD_BROWSER
++    browser_sf_close(x, 0);
++#else
+     x->x_requestcode = REQUEST_CLOSE;
+     sfread_cond_signal(&x->x_requestcondition);
++#endif
+     pthread_mutex_unlock(&x->x_mutex);
+ }
+ 
+@@ -2322,6 +2336,9 @@
+         if (fd >= 0)
+             close(fd);
+     }
++#ifdef PD_BROWSER
++    browser_sf_close(x, 0);
++#endif
+     soundfile_clear(&x->x_sf);
+     x->x_requestcode = REQUEST_OPEN;
+     x->x_filename = filesym->s_name;
+@@ -2350,7 +2367,15 @@
+     x->x_eof = 0;
+     x->x_fileerror = 0;
+     x->x_state = STATE_STARTUP;
++#ifdef PD_BROWSER
++    open_soundfile_via_namelist(canvas_getdir(x->x_canvas)->s_name,
++        x->x_filename, x->x_namelist, &x->x_sf, x->x_onsetframes);
++    if (x->x_sf.sf_fd < 0)
++        x->x_fileerror = errno;
++    x->x_requestcode = REQUEST_NOTHING;
++#else
+     sfread_cond_signal(&x->x_requestcondition);
++#endif
+     pthread_mutex_unlock(&x->x_mutex);
+     return;
+ usage:
+@@ -2417,6 +2442,10 @@
+     /** request QUIT and wait for acknowledge */
+ static void readsf_free(t_readsf *x)
+ {
++#ifdef PD_BROWSER
++    browser_sf_close(x, 0);
++    namelist_free(x->x_namelist);
++#else
+     void *threadrtn;
+     pthread_mutex_lock(&x->x_mutex);
+     x->x_requestcode = REQUEST_QUIT;
+@@ -2430,6 +2459,7 @@
+     if (pthread_join(x->x_childthread, &threadrtn))
+         pd_error(x, "[readsf~] free: join failed");
+ 
++#endif
+     pthread_cond_destroy(&x->x_requestcondition);
+     pthread_cond_destroy(&x->x_answercondition);
+     pthread_mutex_destroy(&x->x_mutex);
+@@ -2755,12 +2785,17 @@
+ #ifdef PDINSTANCE
+     x->x_pd_this = pd_this;
+ #endif
++#ifndef PD_BROWSER
+     pthread_create(&x->x_childthread, 0, writesf_child_main, x);
++#endif
+     return x;
+ }
+ 
+ static t_int *writesf_perform(t_int *w)
+ {
++#ifdef PD_BROWSER
++    return browser_writesf_perform(w);
++#else
+     t_writesf *x = (t_writesf *)(w[1]);
+     if (x->x_state == STATE_STREAM)
+     {
+@@ -2816,6 +2851,7 @@
+         pthread_mutex_unlock(&x->x_mutex);
+     }
+     return w + 2;
++#endif
+ }
+ 
+     /** start making output.  If we're in the "startup" state change
+@@ -2833,6 +2869,9 @@
+ {
+     pthread_mutex_lock(&x->x_mutex);
+     x->x_state = STATE_IDLE;
++#ifdef PD_BROWSER
++    browser_sf_close(x, 1);
++#else
+     x->x_requestcode = REQUEST_CLOSE;
+ #ifdef DEBUG_SOUNDFILE_THREADS
+     fprintf(stderr, "writesf~: signal 2\n");
+@@ -2847,6 +2886,7 @@
+             sfread_cond_wait(&x->x_answercondition, &x->x_mutex);
+         }
+     }
++#endif
+     pthread_mutex_unlock(&x->x_mutex);
+ }
+ 
+@@ -2902,7 +2942,17 @@
+             times per buffer */
+     x->x_sigcountdown = x->x_sigperiod = (x->x_fifosize /
+             (16 * (x->x_sf.sf_bytesperframe * x->x_vecsize)));
++#ifdef PD_BROWSER
++    create_soundfile(x->x_canvas, x->x_filename, &x->x_sf, 0);
++    if (x->x_sf.sf_fd < 0)
++    {
++        object_sferror(x, "[writesf~]", x->x_filename, errno, &x->x_sf);
++        x->x_state = STATE_IDLE;
++    }
++    x->x_requestcode = REQUEST_NOTHING;
++#else
+     sfread_cond_signal(&x->x_requestcondition);
++#endif
+     pthread_mutex_unlock(&x->x_mutex);
+ }
+ 
+@@ -2942,6 +2992,9 @@
+     /** request QUIT and wait for acknowledge */
+ static void writesf_free(t_writesf *x)
+ {
++#ifdef PD_BROWSER
++    browser_sf_close(x, 1);
++#else
+     void *threadrtn;
+     pthread_mutex_lock(&x->x_mutex);
+     x->x_requestcode = REQUEST_QUIT;
+@@ -2964,6 +3017,7 @@
+     fprintf(stderr, "writesf~: ... done\n");
+ #endif
+ 
++#endif
+     pthread_cond_destroy(&x->x_requestcondition);
+     pthread_cond_destroy(&x->x_answercondition);
+     pthread_mutex_destroy(&x->x_mutex);

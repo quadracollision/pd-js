@@ -1,0 +1,23 @@
+--- a/src/x_connective.c
++++ b/src/x_connective.c
+@@ -315,6 +315,20 @@
+     t_symbol *x_sym;
+ } t_receive;
+ 
++#ifdef PD_BROWSER
++const char *pd_browser_receive_name(t_pd *object, int *literal)
++{
++    if (pd_class(object) != receive_class)
++        return NULL;
++    t_receive *receiver = (t_receive *)object;
++    t_binbuf *source = receiver->x_obj.te_binbuf;
++    const t_atom *args = source ? binbuf_getvec(source) : NULL;
++    *literal = args && binbuf_getnatom(source) > 1 && args[1].a_type == A_SYMBOL &&
++        args[1].a_w.w_symbol == receiver->x_sym;
++    return receiver->x_sym->s_name;
++}
++#endif
++
+ static void receive_bang(t_receive *x)
+ {
+     outlet_bang(x->x_obj.ob_outlet);

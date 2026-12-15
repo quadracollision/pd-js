@@ -1,0 +1,29 @@
+--- a/src/s_inter_gui.c
++++ b/src/s_inter_gui.c
+@@ -419,6 +419,10 @@ void pdgui_endmess(void)
+     addmess(&v);
+ }
+ 
++#ifdef PD_BROWSER
++#include "browser-drawing.inc"
++#endif
++
+ 
+ /* constructs a string that can be passed on to sys_gui() */
+ /* TODO: shouldn't this have a pointer to t_pdinstance? */
+@@ -426,6 +430,15 @@ void pdgui_endmess(void)
+ void pdgui_vmess(const char* message, const char* format, ...)
+ {
+     va_list args;
++#ifdef PD_BROWSER
++    if (pd_browser_capture_drawing)
++    {
++        va_start(args, format);
++        browser_capture_command(message, format, &args);
++        va_end(args);
++        return;
++    }
++#endif
+     if (!sys_havetkproc())
+         return;
+     if(!format)

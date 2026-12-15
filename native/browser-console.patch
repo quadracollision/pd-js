@@ -1,0 +1,62 @@
+--- a/src/s_print.c
++++ b/src/s_print.c
+@@ -109,10 +109,17 @@
+     return dst;
+ }
+ 
++#ifdef PD_BROWSER
++extern void pd_browser_print(const char *text, int level, const char *display,
++    const void *object);
++#else
++#define pd_browser_print(text, level, display, object) (*STUFF->st_printhook)(text)
++#endif
++
+ static void dopost(const char *s)
+ {
+     if (STUFF->st_printhook)
+-        (*STUFF->st_printhook)(s);
++        pd_browser_print(s, PD_NORMAL, s, NULL);
+     else if (sys_printtostderr || !sys_havetkproc())
+     {
+ #ifdef _WIN32
+@@ -137,7 +144,7 @@
+     if (STUFF->st_printhook)
+     {
+         pd_snprintf(upbuf, MAXPDSTRING-1, "error: %s", s);
+-        (*STUFF->st_printhook)(upbuf);
++        pd_browser_print(upbuf, PD_ERROR, s, object);
+     }
+     else if (sys_printtostderr || !sys_havetkproc())
+     {
+@@ -165,7 +172,7 @@
+     if (STUFF->st_printhook)
+     {
+         pd_snprintf(upbuf, MAXPDSTRING-1, "verbose(%d): %s", level, s);
+-        (*STUFF->st_printhook)(upbuf);
++        pd_browser_print(upbuf, level, s, object);
+     }
+     else if (sys_printtostderr || !sys_havetkproc())
+     {
+@@ -279,7 +286,7 @@
+ void endpost(void)
+ {
+     if (STUFF->st_printhook)
+-        (*STUFF->st_printhook)("\n");
++        pd_browser_print("\n", PD_NORMAL, "\n", NULL);
+     else if (sys_printtostderr)
+         fprintf(stderr, "\n");
+     else post("");
+@@ -328,6 +335,13 @@
+ 
+ static const void *error_object;
+ static char error_string[256];
++
++#ifdef PD_BROWSER
++const void *pd_browser_last_error(void)
++{
++    return error_object;
++}
++#endif
+ 
+ void canvas_finderror(const void *object);
+ 

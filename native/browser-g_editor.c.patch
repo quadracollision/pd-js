@@ -1,0 +1,279 @@
+--- a/src/g_editor.c
++++ b/src/g_editor.c
+@@ -8,6 +8,10 @@
+ #include "s_stuff.h"
+ #include "g_canvas.h"
+ #include "g_undo.h"
++#ifdef PD_BROWSER
++#include <emscripten.h>
++extern void pd_browser_connection_failed(t_canvas *, int, int, int, int);
++#endif
+ #include "s_utf8.h" /*-- moo --*/
+ #include <string.h>
+ #include "m_private_utils.h"
+@@ -524,6 +528,13 @@
+                       it later */
+ } t_undo_cut;
+ 
++#ifdef PD_BROWSER
++void pd_browser_record_clear(t_canvas *x)
++{
++    canvas_undo_add(x, UNDO_CUT, "clear", canvas_undo_set_cut(x, UCUT_CLEAR));
++}
++#endif
++
+ void *canvas_undo_set_cut(t_canvas *x, int mode)
+ {
+     t_undo_cut *buf;
+@@ -3655,6 +3666,84 @@
+     return (0);
+ }
+ 
++#ifdef PD_BROWSER
++extern void pd_browser_find_index(int index);
++extern const void *pd_browser_last_error(void);
++extern t_pd *message_get_responder(t_gobj *x);
++
++typedef struct _browser_find
++{
++    t_binbuf *query;
++    const void *error;
++    int wholeword, requested, total;
++} t_browser_find;
++
++static int browser_find_boxes(t_canvas *canvas, t_browser_find *search)
++{
++    int index = 0, found = 0;
++    for (t_gobj *item = canvas->gl_list; item; item = item->g_next, index++)
++    {
++        if (search->error)
++        {
++            if ((const void *)item == search->error ||
++                (const void *)message_get_responder(item) == search->error)
++            {
++                pd_browser_find_index(index);
++                return 1;
++            }
++        }
++        else
++        {
++            t_object *object = pd_checkobject(&item->g_pd);
++            if (object && object->ob_binbuf &&
++                atoms_match(binbuf_getnatom(object->ob_binbuf), binbuf_getvec(object->ob_binbuf),
++                    binbuf_getnatom(search->query), binbuf_getvec(search->query), search->wholeword) &&
++                search->total++ == search->requested)
++            {
++                pd_browser_find_index(index);
++                found = 1;
++            }
++        }
++    }
++    index = 0;
++    for (t_gobj *item = canvas->gl_list; item; item = item->g_next, index++)
++    {
++        if (pd_class(&item->g_pd) == canvas_class &&
++            browser_find_boxes((t_canvas *)item, search))
++        {
++            pd_browser_find_index(index);
++            if (search->error)
++                return 1;
++            found = 1;
++        }
++    }
++    return found;
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_find(t_canvas *canvas,
++    const char *text, int wholeword, int index)
++{
++    t_browser_find search = {binbuf_new(), NULL, wholeword, index, 0};
++    binbuf_text(search.query, text, strlen(text));
++    if (binbuf_getnatom(search.query))
++        browser_find_boxes(canvas, &search);
++    binbuf_free(search.query);
++    return search.total;
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_find_object(t_canvas *canvas, const void *object)
++{
++    t_browser_find search = {0};
++    search.error = object;
++    return search.error ? browser_find_boxes(canvas, &search) : -1;
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_find_error(t_canvas *canvas)
++{
++    return pd_browser_find_object(canvas, pd_browser_last_error());
++}
++#endif
++
+ extern int clone_get_n(t_gobj *x);
+ extern t_glist *clone_get_instance(t_gobj *x, int n);
+ 
+@@ -4378,6 +4467,147 @@
+     }
+ }
+ 
++#ifdef PD_BROWSER
++extern void pd_browser_selected(int index);
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_clipboard_contents(void)
++{
++    int x, y;
++    return THISED->copy_binbuf ? binbuf_getpos(THISED->copy_binbuf, &x, &y, NULL) : 0;
++}
++
++static int browser_select_boxes(t_canvas *x, const int *indices, int count)
++{
++    canvas_create_editor(x);
++    glist_noselect(x);
++    int index = 0, i = 0, matched = 0;
++    for (t_gobj *item = x->gl_list; item && i < count; item = item->g_next, index++)
++    {
++        if (indices[i] == index)
++        {
++            if (pd_checkobject(&item->g_pd))
++            {
++                glist_select(x, item);
++                matched++;
++            }
++            i++;
++        }
++    }
++    return matched;
++}
++
++static void browser_report_selection(t_canvas *x)
++{
++    int index = 0;
++    for (t_gobj *item = x->gl_list; item; item = item->g_next, index++)
++        if (glist_isselected(x, item))
++            pd_browser_selected(index);
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_move_selection(t_canvas *x,
++    const int *indices, int count, int dx, int dy)
++{
++    if (!count)
++        return 0;
++    int valid = browser_select_boxes(x, indices, count) == count;
++    if (valid && (dx || dy))
++    {
++        int already_set = THISED->canvas_undo_already_set_move;
++        THISED->canvas_undo_already_set_move = 0;
++        canvas_displaceselection(x, dx, dy);
++        THISED->canvas_undo_already_set_move = already_set;
++    }
++    glist_noselect(x);
++    return valid;
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_tidy(t_canvas *x, const int *indices, int count)
++{
++    if (!x->gl_list)
++        return 0;
++    int valid = browser_select_boxes(x, indices, count) == count;
++    if (valid)
++        pd_vmess(&x->gl_pd, gensym("tidy"), "");
++    glist_noselect(x);
++    return valid;
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_selection_command(t_canvas *x,
++    const char *command, const int *indices, int count, int from, int outlet, int to, int inlet)
++{
++    if (browser_select_boxes(x, indices, count) != count)
++    {
++        glist_noselect(x);
++        return 0;
++    }
++    if (from >= 0)
++    {
++        t_linetraverser line;
++        t_outconnect *cord;
++        linetraverser_start(&line, x);
++        while ((cord = linetraverser_next(&line)))
++        {
++            if (line.tr_outno == outlet && line.tr_inno == inlet &&
++                glist_getindex(x, &line.tr_ob->ob_g) == from &&
++                glist_getindex(x, &line.tr_ob2->ob_g) == to)
++            {
++                glist_selectline(x, cord, from, outlet, to, inlet);
++                break;
++            }
++        }
++        if (!cord)
++        {
++            glist_noselect(x);
++            return 0;
++        }
++    }
++
++    int dsp = canvas_suspend_dsp();
++    pd_vmess(&x->gl_pd, gensym(command), "");
++    canvas_resume_dsp(dsp);
++    browser_report_selection(x);
++    glist_noselect(x);
++    return 1;
++}
++
++EMSCRIPTEN_KEEPALIVE int pd_browser_clipboard(t_canvas *x, const char *action,
++    const int *indices, int count)
++{
++    int contents = pd_browser_clipboard_contents();
++    int paste = !strcmp(action, "paste");
++    int replace = !strcmp(action, "paste-replace");
++    if ((paste && !contents) || (replace && contents != 1) || (!paste && !count))
++        return 0;
++
++    if (browser_select_boxes(x, indices, count) != count)
++    {
++        glist_noselect(x);
++        return 0;
++    }
++    if (!paste && !x->gl_editor->e_selection)
++        return 0;
++    x->gl_editor->e_onmotion = MA_NONE;
++    if (paste)
++        canvas_paste(x);
++    else if (replace)
++        canvas_paste_replace(x);
++    else if (!strcmp(action, "duplicate"))
++        canvas_duplicate(x);
++    else if (!strcmp(action, "copy"))
++        canvas_copy(x);
++    else if (!strcmp(action, "cut"))
++        canvas_cut(x);
++    else if (!strcmp(action, "clear-selection"))
++    {
++        pd_browser_record_clear(x);
++        canvas_doclear(x);
++    }
++    browser_report_selection(x);
++    glist_noselect(x);
++    return 1;
++}
++#endif
++
+ static void canvas_selectall(t_canvas *x)
+ {
+     t_gobj *y;
+@@ -4562,6 +4792,8 @@
+     t_object *objsrc, *objsink;
+     t_outconnect *oc;
+     int nin = whoin, nout = whoout;
++    if (!x->gl_list || whoout < 0 || whoin < 0 || outno < 0 || inno < 0)
++        goto bad;
+     if (THISED->paste_canvas == x) whoout += THISED->paste_onset,
+         whoin += THISED->paste_onset;
+     for (src = x->gl_list; whoout; src = src->g_next, whoout--)
+@@ -4616,6 +4848,9 @@
+     return;
+ 
+ bad:
++#ifdef PD_BROWSER
++    pd_browser_connection_failed(x, nout, outno, nin, inno);
++#endif
+     post("%s %d %d %d %d (%s->%s) connection failed",
+         x->gl_name->s_name, nout, outno, nin, inno,
+             (src? class_getname(pd_class(&src->g_pd)) : "???"),

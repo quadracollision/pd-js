@@ -1,0 +1,37 @@
+--- a/src/g_all_guis.c
++++ b/src/g_all_guis.c
+@@ -1041,6 +1041,34 @@
+     }
+ }
+ 
++#ifdef PD_BROWSER
++/* Replay a complete widget through the browser drawing transport. */
++void pd_browser_draw_iemgui(t_iemgui *x, t_glist *glist, int selected)
++{
++    t_my_numbox *number = !strcmp(class_getname(pd_class(&x->x_obj.ob_pd)), "nbx")
++        ? (t_my_numbox *)x : NULL;
++    int was_selected = x->x_fsf.x_selected;
++    int was_changing = x->x_fsf.x_change;
++    char input[IEMGUI_MAX_NUM_LEN];
++    if (number)
++        memcpy(input, number->x_buf, sizeof(input));
++    x->x_fsf.x_selected = selected;
++    (*x->x_draw)(x, glist, IEM_GUI_DRAW_MODE_NEW);
++    if (number)
++        memcpy(number->x_buf, input, sizeof(input));
++    if (x->x_private->p_widget.draw_update)
++        x->x_private->p_widget.draw_update(x, glist);
++    if (selected)
++        (*x->x_draw)(x, glist, IEM_GUI_DRAW_MODE_SELECT);
++    x->x_fsf.x_selected = was_selected;
++    x->x_fsf.x_change = was_changing;
++    if (number && was_changing)
++        memcpy(number->x_buf, input, sizeof(input));
++    /* A full replay already includes the deferred update. */
++    sys_unqueuegui(x);
++}
++#endif
++
+ void iemgui_setdrawfunctions(t_iemgui *iemgui, t_iemgui_drawfunctions *w)
+ {
+ #define SET_DRAW(x, fun) \

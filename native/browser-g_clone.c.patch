@@ -1,0 +1,20 @@
+--- a/src/g_clone.c
++++ b/src/g_clone.c
+@@ -793,6 +793,17 @@
+     else return ((t_clone *)x)->x_n;
+ }
+ 
++#ifdef PD_BROWSER
++t_glist *pd_browser_clone_canvas(t_gobj *x, int index)
++{
++    if (pd_class(&x->g_pd) != clone_class)
++        return NULL;
++    t_clone *clone = (t_clone *)x;
++    if (index < 0 || index >= clone->x_n) return NULL;
++    return clone->x_vec[index].c_gl;
++}
++#endif
++
+ t_glist *clone_get_instance(t_gobj *x, int n)
+ {
+     t_clone *c;

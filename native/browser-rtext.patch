@@ -1,0 +1,118 @@
+--- a/src/g_rtext.c
++++ b/src/g_rtext.c
+@@ -36,6 +36,9 @@
+     t_word *x_words;        /* ... and if so, associated data */
+     t_gobj *x_drawtext;     /* ... and the drawing instruction */
+     t_glist *x_glist;       /* glist owner belongs to */
++#ifdef PD_BROWSER
++    t_glist *x_editorcanvas; /* canvas whose editor owns this entry */
++#endif
+     unsigned int x_color;      /* (A)RGB value */
+     char x_tag[50];         /* tag for gui */
+     struct _rtext *x_next;  /* next in editor list */
+@@ -56,6 +59,9 @@
+     x->x_words = 0;
+     x->x_drawtext = 0;
+     x->x_glist = glist;
++#ifdef PD_BROWSER
++    x->x_editorcanvas = glist_getcanvas(glist);
++#endif
+     x->x_color = THISGUI->i_foregroundcolor;
+     x->x_selstart = x->x_selend = x->x_active = 0;
+     x->x_buf = 0;
+@@ -161,7 +167,11 @@
+ 
+ void rtext_free(t_rtext *x)
+ {
++#ifdef PD_BROWSER
++    t_glist *canvas = x->x_editorcanvas;
++#else
+     t_glist *canvas = glist_getcanvas(x->x_glist);
++#endif
+     if (glist_textedfor(canvas) == x)
+         glist_settexted(canvas, 0);
+     if (!canvas->gl_editor)
+@@ -600,7 +610,13 @@
+     tempbuf[outchars_b]=0;
+         /* rtext_charwidth(x) is nonzero only for "text" rtexts so we can
+         access x->x_text in this test: */
++#ifdef PD_BROWSER
++    extern int pd_browser_capture_drawing;
++#endif
+     if (action && rtext_charwidth(x) &&
++#ifdef PD_BROWSER
++        !pd_browser_capture_drawing &&
++#endif
+         x->x_text && x->x_text->te_type != T_ATOM)
+     {
+             /* if our width is specified but the "natural" width is the
+@@ -691,6 +707,15 @@
+     x->x_buf[x->x_bufsize] = 0;
+ }
+ 
++#ifdef PD_BROWSER
++/* Read current atoms even when the desktop GUI update queue is inactive. */
++void pd_browser_refresh_rtext(t_rtext *x)
++{
++    if (!x->x_active)
++        rtext_refreshbuffer(x);
++}
++#endif
++
+     /* make or remake text buffer from binbuf (text boxes only) */
+ void rtext_retext(t_rtext *x)
+ {
+@@ -727,6 +752,53 @@ void rtext_draw(t_rtext *x)
+     rtext_senditup(x, SEND_FIRST, &w, &h, &indx);
+ }
+ 
++#ifdef PD_BROWSER
++extern void pd_browser_draft_scene(int, int, int, int, int, int, int);
++
++/* Render proposed text through Pd without changing the object's binbuf,
++   the patch's connections, or the editor's live text buffer. */
++void pd_browser_draw_draft(t_glist *glist, t_text *text, const char *buffer,
++    int columns, int selected, int add_message_outlet)
++{
++    t_editor *editor = glist->gl_editor;
++    t_rtext draft = {0};
++    draft.x_text = text;
++    draft.x_glist = glist;
++    draft.x_buf = (char *)buffer;
++    draft.x_color = THISGUI->i_foregroundcolor;
++    strcpy(draft.x_tag, "browserdraft");
++    if (buffer)
++        draft.x_bufsize = strlen(buffer);
++    else
++        rtext_refreshbuffer(&draft);
++
++    int saved_width = text->te_width;
++    if (columns >= 0)
++        text->te_width = columns;
++    draft.x_next = editor->e_rtext;
++    editor->e_rtext = &draft;
++    int left, top, right, bottom, advance, leading, font;
++    text_widgetbehavior.w_getrectfn(&text->te_g, glist, &left, &top, &right, &bottom);
++    text_getfont(text, glist, &advance, &leading, &font);
++    pd_browser_draft_scene(left, top, right, bottom, advance, leading, glist_getzoom(glist));
++    text_drawborder(text, glist, draft.x_tag, 1);
++    if (add_message_outlet)
++    {
++        int zoom = glist_getzoom(glist);
++        pdgui_vmess(0, "crr iiii rk rk", glist, "create", "rectangle",
++            left, bottom - 2 * zoom, left + 7 * zoom, bottom,
++            "-fill", THISGUI->i_foregroundcolor, "-outline", THISGUI->i_foregroundcolor);
++    }
++    rtext_draw(&draft);
++    if (selected)
++        text_widgetbehavior.w_selectfn(&text->te_g, glist, 1);
++    editor->e_rtext = draft.x_next;
++    text->te_width = saved_width;
++    if (!buffer)
++        freebytes(draft.x_buf, draft.x_bufsize + 1);
++}
++#endif
++
+ void rtext_erase(t_rtext *x)
+ {
+     pdgui_vmess(0, "crs", glist_getcanvas(x->x_glist), "delete", x->x_tag);
