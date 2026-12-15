@@ -582,9 +582,15 @@ async function editPatch(operation, args, model = activeWindow) {
       files.set(current, updated);
     }
     if (operation === 'window-bounds') {
-      const selected = model.view.selectedIds;
-      model.view.show(snapshot);
-      model.view.selectBoxes(selected);
+      const previous = model.view.snapshot.geometry;
+      const { width, height } = snapshot.geometry;
+      if (width === previous.width && height === previous.height) {
+        model.view.snapshot.geometry = snapshot.geometry;
+      } else {
+        const selected = model.view.selectedIds;
+        model.view.show(snapshot);
+        model.view.selectBoxes(selected);
+      }
     } else if (operation !== 'array-values') {
       await refreshWindowSnapshots(model, snapshot);
       if (selection || priorSelection) model.view.selectBoxes(selection ?? priorSelection);
