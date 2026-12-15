@@ -1764,8 +1764,8 @@ async function example(name) {
     return;
   }
   const entry = `${name}.pd`;
-  if (!dataLibraryEnabled) return open(entry, new Map([[entry, new Uint8Array(await read(entry))]]), name);
   const inputs = {
+    'one-shot-sampler': ['sampler-hit.wav'],
     'order-columns': ['order-column.pd', 'orders-with-duplicates.ndjson'],
     'customer-orders': ['customer-orders.ndjson', 'customers.ndjson'],
     'order-summary': ['orders-with-duplicates.ndjson'],
@@ -1777,6 +1777,10 @@ async function example(name) {
     'team-metrics': ['team-metrics.ndjson'],
     'stream-catalog': ['catalog-semicolon.csv'],
   }[name] ?? [];
+  if (!dataLibraryEnabled) {
+    const files = await Promise.all([entry, ...inputs].map(async (path) => [path, new Uint8Array(await read(path))]));
+    return open(entry, new Map(files), name);
+  }
   const { files: project } = await loadPdWorkflow(entry, read, { inputs });
   await open(entry, project, name);
 }
