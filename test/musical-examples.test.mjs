@@ -13,6 +13,14 @@ const lessons = [
   ['echo-pedal', 'bng'],
   ['one-shot-sampler', 'bng', ['sampler-hit.wav']],
   ['midi-mini-synth', '48'],
+  ['filter-synth', '36'],
+  ['drum-machine', 'tgl'],
+  ['chord-synth', '60 64 67'],
+  ['tremolo-pedal', 'tgl'],
+  ['glide-bass', '36'],
+  ['loop-player', 'tgl', ['sampler-hit.wav']],
+  ['stereo-mixer', 'tgl'],
+  ['generative-melody', 'tgl'],
 ];
 
 function renderPeaks(pd, blocks) {

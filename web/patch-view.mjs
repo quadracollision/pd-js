@@ -158,7 +158,7 @@ export class PatchView {
     this.draft.position();
   }
 
-  beginText(object) {
+  beginText(object, caretPoint) {
     if (!this.edit || !this.actions.canEditText(object)) return;
     if (this.draft?.object && this.draft.object.objectId === object.objectId) {
       this.draft.input?.focus({ preventScroll: true });
@@ -167,12 +167,12 @@ export class PatchView {
     if (this.draft) {
       this.commitText().then((committed) => {
         if (!committed || this.draft || !this.plane.isConnected) return;
-        this.beginText(this.snapshot.nodes.find(({ objectId }) => objectId === object.objectId));
+        this.beginText(this.snapshot.nodes.find(({ objectId }) => objectId === object.objectId), caretPoint);
       });
       return;
     }
     this.select(object.id);
-    this.draft = new BoxDraft(this, { object });
+    this.draft = new BoxDraft(this, { object, caretPoint });
   }
 
   beginNew(kind, array) {
@@ -252,7 +252,10 @@ export class PatchView {
         if (nextPort) this.wire(target.id, outlet ? 'outlet' : 'inlet', portIndex, nextPort);
       } else {
         element.focus({ preventScroll: true });
-        if (this.actions.canEditText(target)) this.beginText(target);
+        if (this.actions.canEditText(target)) {
+          const bounds = element.getBoundingClientRect();
+          this.beginText(target, { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
+        }
       }
     });
   }
@@ -672,10 +675,11 @@ export class PatchView {
         } else {
           position(0, 0);
         }
-        if (!group && next.type === 'pointerup' && !next.shiftKey) {
+        if (!group && !resize && !dx && !dy && next.type === 'pointerup' && !next.shiftKey) {
           const item = this.snapshot.nodes.find(({ objectId }) => objectId === object.objectId);
           if (item?.iem === undefined && !item?.panel && this.actions.canEditText(item) && !this.draft) {
-            this.beginText(item);
+            const bounds = box.getBoundingClientRect();
+            this.beginText(item, { x: next.clientX - bounds.left, y: next.clientY - bounds.top });
           }
         }
       };

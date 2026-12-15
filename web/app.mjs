@@ -1766,6 +1766,7 @@ async function example(name) {
   const entry = `${name}.pd`;
   const inputs = {
     'one-shot-sampler': ['sampler-hit.wav'],
+    'loop-player': ['sampler-hit.wav'],
     'order-columns': ['order-column.pd', 'orders-with-duplicates.ndjson'],
     'customer-orders': ['customer-orders.ndjson', 'customers.ndjson'],
     'order-summary': ['orders-with-duplicates.ndjson'],

@@ -21,8 +21,8 @@ function caretAt(rows, index) {
 }
 
 export class BoxDraft {
-  constructor(view, { object, kind, point, connection, array, resize = false }) {
-    Object.assign(this, { view, object, kind, point, connection, array, resize });
+  constructor(view, { object, kind, point, connection, array, caretPoint, resize = false }) {
+    Object.assign(this, { view, object, kind, point, connection, array, caretPoint, resize });
     const item = putItems.get(kind);
     this.control = Boolean(item && item.textType === undefined);
     this.columns = -1;
@@ -64,7 +64,13 @@ export class BoxDraft {
     input.addEventListener('keydown', (event) => this.key(event));
     this.bindSelection();
     input.focus({ preventScroll: true });
-    input.select();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  indexAt(x, y) {
+    const row = Math.max(0, Math.min(this.rows.length - 1, Math.floor((y - this.textY) / this.leading)));
+    const column = Math.max(0, Math.min(this.rows[row].offsets.length - 1, Math.round((x - this.textX) / this.advance)));
+    return this.rows[row].offsets[column];
   }
 
   bindSelection() {
@@ -72,11 +78,12 @@ export class BoxDraft {
     let anchor, pointer;
     const indexAt = (event) => {
       const { left, top } = this.shell.getBoundingClientRect();
-      const row = Math.max(0, Math.min(this.rows.length - 1,
-        Math.floor((event.clientY - top - this.textY) / this.leading)));
-      const column = Math.max(0, Math.min(this.rows[row].offsets.length - 1,
-        Math.round((event.clientX - left - this.textX) / this.advance)));
-      return this.rows[row].offsets[column];
+      return this.indexAt(event.clientX - left, event.clientY - top);
+    };
+    const endSelection = (event) => {
+      if (event.pointerId !== pointer) return;
+      pointer = undefined;
+      if (input.hasPointerCapture(event.pointerId)) input.releasePointerCapture(event.pointerId);
     };
     const range = (end) => {
       input.setSelectionRange(Math.min(anchor, end), Math.max(anchor, end), end < anchor ? 'backward' : 'forward');
@@ -99,9 +106,13 @@ export class BoxDraft {
       range(index);
     });
     input.addEventListener('pointermove', (event) => {
-      if (event.pointerId === pointer && this.rows) range(indexAt(event));
+      if (event.pointerId !== pointer) return;
+      if (!(event.buttons & 1)) endSelection(event);
+      else if (this.rows) range(indexAt(event));
     });
-    input.addEventListener('lostpointercapture', () => { pointer = undefined; });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      input.addEventListener(event, endSelection);
+    }
     input.addEventListener('dblclick', (event) => {
       if (!this.rows) return;
       const index = indexAt(event);
@@ -170,6 +181,13 @@ export class BoxDraft {
           this.textY = label.points[1] - box.y;
           this.advance = label.advance;
           this.leading = label.lineHeight;
+          const point = this.caretPoint;
+          this.caretPoint = undefined;
+          if (point && raw === this.original && this.input.selectionStart === raw.length &&
+              this.input.selectionEnd === raw.length) {
+            const index = this.indexAt(point.x, point.y);
+            this.input.setSelectionRange(index, index);
+          }
         }
         this.paint();
       } catch (error) {

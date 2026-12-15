@@ -19,6 +19,8 @@ Set `PORT` to change the local port. For deployment, serve the generated `web/` 
 
 Open **Help** and select a lesson under **Build musical devices**. Start with **First voice**, then try **Pluck synth**, **Kick drum**, and **Eight-step bass sequencer**. The next four lessons cover filtered noise, echo, samples, and MIDI. Each patch has a suggested edit. Use **Edit → Edit Mode** to change a box, then leave Edit Mode to play the patch.
 
+In **More musical devices**, try the filter synth, three-track drum machine, chord synth, tremolo pedal, glide bass, loop player, stereo mixer, and generative melody box. Open a drum or mixer subpatch to follow the wiring for one voice or channel.
+
 To build **First voice** from a blank patch:
 
 1. Choose **File → New**. In Edit Mode, use **Put → Object** to make three boxes containing `osc~ 220`, `*~ 0.06`, and `dac~ 1 2`.
