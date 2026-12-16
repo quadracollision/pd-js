@@ -7,7 +7,7 @@ const patch = (...lines) => ['#N canvas 0 0 400 300 12;', ...lines, ''].join('\n
 const exampleFiles = async (...paths) => new Map(await Promise.all(paths.map(async (path) =>
   [path, await readFile(new URL(`../web/examples/${path}`, import.meta.url))])));
 
-test('Rosetta Stoned keeps the alias text and creates independent native instances', async () => {
+test('rosettastone keeps the alias text and creates independent native instances', async () => {
   let log = '';
   const pd = await createPd({ print: (text) => { log += text; } });
   const entry = 'patch.pd';
@@ -35,7 +35,7 @@ test('Rosetta Stoned keeps the alias text and creates independent native instanc
   pd.close();
 });
 
-test('Rosetta Stoned resolves imports from nested directories including native abstractions', async () => {
+test('rosettastone resolves imports from nested directories including native abstractions', async () => {
   const log = [];
   const pd = await createPd({ print: (text) => log.push(text) });
   const entry = 'main/main.pd';
@@ -60,7 +60,7 @@ test('Rosetta Stoned resolves imports from nested directories including native a
   pd.close();
 });
 
-test('Rosetta Stoned reports conflicting imports and supports short selected and renamed aliases', async () => {
+test('rosettastone reports conflicting imports and supports short selected and renamed aliases', async () => {
   let log = '';
   const pd = await createPd({ print: (text) => { log += text; } });
   const entry = 'main.pd';
@@ -78,8 +78,8 @@ test('Rosetta Stoned reports conflicting imports and supports short selected and
   pd.close();
 });
 
-test('Rosetta Stoned example loads with its companion patches', async () => {
-  const entry = 'rosetta-stoned.pd';
+test('rosettastone example loads with its companion patches', async () => {
+  const entry = 'rosettastone.pd';
   const pd = await createPd();
   const graph = pd.open(entry, await exampleFiles(entry, 'rosetta-instruments.pd', 'rosetta-chime.pd'));
   assert.equal(graph.nodes.find(({ text }) => text === 'c3').name, 'osc~');
@@ -88,7 +88,7 @@ test('Rosetta Stoned example loads with its companion patches', async () => {
   pd.close();
 });
 
-test('Rosetta Stoned conversion examples produce the displayed results', async () => {
+test('rosettastone conversion examples produce the displayed results', async () => {
   const pd = await createPd();
   const temperature = 'rosetta-temperature.pd';
   pd.open(temperature, await exampleFiles(temperature));

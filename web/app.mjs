@@ -1770,7 +1770,7 @@ async function example(name) {
   }
   const entry = `${name}.pd`;
   const inputs = {
-    'rosetta-stoned': ['rosetta-instruments.pd', 'rosetta-chime.pd'],
+    'rosettastone': ['rosetta-instruments.pd', 'rosetta-chime.pd'],
     'rosetta-renamed-imports': ['rosetta-metric.pd', 'rosetta-time.pd'],
     'one-shot-sampler': ['sampler-hit.wav'],
     'loop-player': ['sampler-hit.wav'],

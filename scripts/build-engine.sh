@@ -85,7 +85,7 @@ done
 runtime_methods='["FS","cwrap","UTF8ToString","UTF8ArrayToString","lengthBytesUTF8","stringToUTF8","HEAPF32"]'
 exports='["_malloc","_free","_libpd_init","_libpd_init_audio","_libpd_blocksize","_libpd_openfile","_libpd_closefile","_libpd_exists","_libpd_getdollarzero","_libpd_process_raw","_libpd_float","_libpd_symbol","_libpd_bang","_libpd_start_message","_libpd_add_float","_libpd_add_symbol","_libpd_finish_message","_libpd_finish_list","_libpd_midibyte","_libpd_sysrealtime","_libpd_noteon","_libpd_controlchange","_libpd_programchange","_libpd_pitchbend","_libpd_aftertouch","_libpd_polyaftertouch"]'
 
-browser_sources=("$root/native/browser.c" "$root/native/rosetta-stoned.c")
+browser_sources=("$root/native/browser.c" "$root/native/rosettastone.c")
 if [[ -f "$root/native/data.c" ]]; then
     browser_sources+=("$root/native/data.c")
 fi
