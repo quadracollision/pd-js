@@ -105,6 +105,26 @@ test('rosettastone conversion examples produce the displayed results', async () 
   pd.close();
 });
 
+test('the soft pluck example plays a short note from a named message', async () => {
+  const pd = await createPd();
+  const entry = 'rosetta-soft-pluck.pd';
+  const files = await exampleFiles(entry, 'rosetta-music.pd', 'rosetta-pluck-voice.pd', 'rosetta-note-number.pd');
+  const graph = pd.open(entry, files);
+  const voice = graph.nodes.find(({ text }) => text === 'soft-pluck');
+  assert.ok(voice.abstraction);
+  const input = new Float32Array(pd.blockSize * 2), output = new Float32Array(input.length);
+  pd.dsp(true);
+  pd.process(input, output);
+  assert.ok(output.every((sample) => sample === 0));
+  const note = graph.nodes.find(({ text }) => text === 'C4');
+  pd.click([], note.id);
+  for (let block = 0; block < 8; block++) pd.process(input, output);
+  assert.ok(output.some((sample) => Math.abs(sample) > 0.05));
+  for (let block = 0; block < 200; block++) pd.process(input, output);
+  assert.ok(output.every((sample) => sample === 0));
+  pd.close();
+});
+
 test('a missing library can be added to the open project and supplies aliases to new boxes', async () => {
   let log = '';
   const pd = await createPd({ print: (text) => { log += text; } });

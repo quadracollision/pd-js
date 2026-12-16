@@ -1,0 +1,18 @@
+#N canvas 80 80 620 365 12;
+#X text 36 25 Soft pluck;
+#X text 36 54 Choose Media > Start audio and click a note.;
+#X obj 36 96 import rosetta-music.pd;
+#X msg 36 152 C4;
+#X msg 91 152 E4;
+#X msg 146 152 G4;
+#X msg 201 152 C5;
+#X obj 36 217 soft-pluck;
+#X obj 36 271 dac~ 1 2;
+#X text 177 218 Click soft-pluck to look inside the instrument.;
+#X text 36 317 The box takes a note name and outputs audio.;
+#X connect 3 0 7 0;
+#X connect 4 0 7 0;
+#X connect 5 0 7 0;
+#X connect 6 0 7 0;
+#X connect 7 0 8 0;
+#X connect 7 0 8 1;

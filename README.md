@@ -34,8 +34,9 @@ This edition includes the browser editor and the Vanilla objects. Desktop binary
 
 ## rosettastone
 
-Find three rosettastone examples under **Help**.
+Find the rosettastone examples under **Help**.
 
+- [Soft pluck with named notes](https://quadracollision.github.io/pd-js/?example=rosetta-soft-pluck) turns note names such as `C4` and `G4` into playable sounds with one `[soft-pluck]` box. Start audio and click a note. Choose **File → Save project** to keep the instrument and its library together.
 - [Imported instruments](https://quadracollision.github.io/pd-js/?example=rosettastone) imports an oscillator and a chime. Start audio and click either Play toggle.
 - [Temperature conversion](https://quadracollision.github.io/pd-js/?example=rosetta-temperature) wires a formula into `[define fahrenheit]` and uses `[fahrenheit]` in two places.
 - [Renamed imports](https://quadracollision.github.io/pd-js/?example=rosetta-renamed-imports) imports `[convert]` from two libraries under the names `[centimeters]` and `[seconds]`.
