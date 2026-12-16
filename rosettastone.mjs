@@ -95,14 +95,14 @@ function selectedAliases(library, settings, fail) {
   return selected;
 }
 
-export function createRosettaStoned(read) {
+export function createRosettastone(read) {
   const parsed = new Map(), scopes = new Map();
 
   function patch(file) {
     if (parsed.has(file)) return parsed.get(file);
     const source = read(file);
     const errors = new Set();
-    const fail = (message) => errors.add(`Rosetta Stoned in ${projectFile(file)}: ${message}`);
+    const fail = (message) => errors.add(`rosettastone in ${projectFile(file)}: ${message}`);
     const info = source === undefined ? undefined : { ...declarations(source, fail), errors };
     parsed.set(file, info);
     return info;
@@ -114,7 +114,7 @@ export function createRosettaStoned(read) {
     const result = { aliases, errors };
     const info = patch(file);
     if (!info) return result;
-    const fail = (message) => errors.add(`Rosetta Stoned in ${projectFile(file)}: ${message}`);
+    const fail = (message) => errors.add(`rosettastone in ${projectFile(file)}: ${message}`);
     for (const error of info.errors) errors.add(error);
     const seen = new Set([...ancestors, file]);
     const add = (name, record) => {
@@ -150,7 +150,7 @@ export function createRosettaStoned(read) {
 
   function expand(record, caller, visited = new Set()) {
     if (visited.has(record)) {
-      throw new Error(`Rosetta Stoned in ${projectFile(record.file)}: Alias cycle through [${record.name}].`);
+      throw new Error(`rosettastone in ${projectFile(record.file)}: Alias cycle through [${record.name}].`);
     }
     const [selector, ...args] = record.tokens;
     const name = atom(selector);

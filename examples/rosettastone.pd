@@ -1,5 +1,5 @@
 #N canvas 80 80 650 405 12;
-#X text 36 24 Rosetta Stoned;
+#X text 36 24 rosettastone;
 #X text 36 52 Start audio and click either toggle to hear an imported object.;
 #X obj 36 94 import rosetta-instruments.pd;
 #X obj 36 170 c3;

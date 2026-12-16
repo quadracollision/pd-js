@@ -4,7 +4,7 @@ import { encodeJSON } from './flow-inputs.mjs';
 import { installPdData } from './pd-edition.mjs';
 import { isPdReceiverName } from './pd-message.mjs';
 import { putItems } from './pd-put.mjs';
-import { createRosettaStoned } from './rosetta-stoned.mjs';
+import { createRosettastone } from './rosettastone.mjs';
 import { drawingScene } from './scalar-scene.mjs';
 
 function pathSegments(path) {
@@ -74,7 +74,7 @@ export async function createPd({
     },
   });
   const { FS: fs } = module;
-  const rosetta = createRosettaStoned((path) => {
+  const rosetta = createRosettastone((path) => {
     const file = fs.analyzePath(path);
     if (file.exists && fs.isFile(file.object.mode)) return fs.readFile(path, { encoding: 'utf8' });
   });
