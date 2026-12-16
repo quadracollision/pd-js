@@ -68,7 +68,7 @@ const editShortcuts = {
 };
 let windowOrder = 0, session = 0;
 let context, audio, microphone;
-let current, files = new Map();
+let current, files = new Map(), savedPatchFile;
 let currentWorkflow, currentRuntime;
 let manifestTest;
 let sourceCheck;
@@ -1140,6 +1140,7 @@ async function open(entry, project, example, keepView = false, checks) {
       if (model !== rootWindow) closePatchWindow(model);
     }
     current = entry;
+    savedPatchFile = undefined;
     companionDrafts.clear();
     currentWorkflow = flow;
     currentRuntime = definition?.patch ? flow?.runtimeSpec : metadata;
@@ -2130,11 +2131,51 @@ byId('new').addEventListener('click', () => run(async () => {
   setEditing(true);
   rootWindow.graph.focus();
 }));
-byId('download').addEventListener('click', () => run(async () => {
-  if (!await commitOpenText()) return;
+async function choosePatchSaveFile(name) {
+  if (typeof window.showSaveFilePicker !== 'function') return;
+  try {
+    return await window.showSaveFilePicker({
+      id: 'pd-patches',
+      suggestedName: name,
+      types: [{ description: 'Pure Data patch', accept: { 'text/plain': ['.pd'] } }],
+      excludeAcceptAllOption: true,
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') return null;
+    if (error.name !== 'SecurityError') throw error;
+  }
+}
+
+async function savePatchOnComputer(chooseNew) {
+  if (!current || busy) return;
+  const generation = session;
+  const entry = current;
+  const name = savedPatchFile?.name ?? entry.split('/').at(-1);
+  // Open the picker before awaiting edits. The browser needs the Save gesture.
+  const file = (!chooseNew && savedPatchFile) || await choosePatchSaveFile(name);
+  if (file === null || session !== generation || busy || !await commitOpenText()) return;
   await flushWindowBounds();
-  if (current) downloadFile(current, source.value, 'text/plain');
-}));
+  if (session !== generation || busy) return;
+  const contents = source.value;
+  if (!file) {
+    downloadFile(name, contents, 'text/plain');
+    return;
+  }
+  const output = await file.createWritable();
+  try {
+    await output.write(contents);
+    await output.close();
+  } catch (error) {
+    await output.abort().catch(() => {});
+    throw error;
+  }
+  if (session !== generation) return;
+  savedPatchFile = file;
+  report(`Saved ${file.name}.`);
+}
+
+byId('download').addEventListener('click', () => runFileTask(() => savePatchOnComputer(false)));
+byId('save-as').addEventListener('click', () => runFileTask(() => savePatchOnComputer(true)));
 
 async function workflowPackage(entry, snapshot, definition) {
   const read = (path) => snapshot.get(path);
@@ -2154,91 +2195,6 @@ async function workflowPackage(entry, snapshot, definition) {
   };
 }
 
-async function duplicateWorkflow(entry, destination, snapshot, definition) {
-  const project = await workflowPackage(entry, snapshot, definition);
-  const previousDirectory = projectDirectory(entry);
-  const directory = projectDirectory(destination);
-  const companions = new Map();
-  if (directory !== previousDirectory) {
-    for (const [path, content] of project.files) {
-      if (path === entry || !path.startsWith(previousDirectory)) continue;
-      const target = directory + path.slice(previousDirectory.length);
-      if (target === destination) throw new Error(`The new patch name conflicts with a workflow asset: ${target}.`);
-      if (snapshot.has(target)) {
-        const existing = snapshot.get(target);
-        const left = typeof existing === 'string' ? new TextEncoder().encode(existing) : existing;
-        const right = typeof content === 'string' ? new TextEncoder().encode(content) : content;
-        if (left.length !== right.length || !left.every((byte, index) => byte === right[index])) {
-          throw new Error(`A different workflow asset already exists at ${target}.`);
-        }
-      } else companions.set(target, content);
-    }
-  }
-  project.entry = destination;
-  project.files.delete(entry);
-  project.files.set(destination, snapshot.get(entry));
-  for (const [path, content] of companions) project.files.set(path, content);
-  const stem = destination.slice(directory.length, -3);
-  let descriptorPath = `${stem}.pd-project.json`;
-  for (let suffix = 2; snapshot.has(descriptorPath); suffix++) descriptorPath = `${stem}-${suffix}.pd-project.json`;
-  const nativePatch = definition.embedded ? { ...definition.patch } : undefined;
-  if (nativePatch?.assets && previousDirectory !== directory) {
-    nativePatch.assets = nativePatch.assets.map((path) => path.startsWith(previousDirectory) ?
-      directory + path.slice(previousDirectory.length) : path);
-  }
-  const descriptor = await compiledWorkflowDescriptor(project, { nativePatch });
-  companions.set(descriptorPath, JSON.stringify(descriptor, null, 2) + '\n');
-  return companions;
-}
-
-byId('save-as').addEventListener('click', () => runFileTask(async () => {
-  if (!current || busy || !await commitOpenText()) return;
-  const entry = current;
-  await flushWindowBounds();
-  const result = await showProjectFiles({
-    title: 'Save As', mode: 'save', patch: true, initialName: current.split('/').at(-1),
-  });
-  if (!result || busy || current !== entry) return;
-  busy = true;
-  try {
-    const sourceDraft = sourceView && source.value !== sourceText(files.get(entry));
-    const definition = workflowDefinition(entry, files);
-    let companions;
-    if (definition && result.name !== entry) {
-      const snapshot = await audio.command('snapshotFiles');
-      companions = await duplicateWorkflow(entry, result.name, snapshot, definition);
-      if (projectDirectory(entry) !== projectDirectory(result.name)) {
-        const updated = snapshot.get(entry);
-        const copied = new Map([...snapshot, ...companions]).set(result.name, updated);
-        const draft = source.value;
-        busy = false;
-        await open(result.name, copied, undefined, true);
-        if (current !== result.name) return;
-        if (sourceDraft) source.value = draft;
-        downloadFile(current, updated, 'text/plain');
-        return;
-      }
-    }
-    const updated = await audio.command('saveAs', result.name, companions);
-    resetSourceCheck();
-    current = result.name;
-    files.set(current, updated);
-    if (companions) for (const [path, content] of companions) files.set(path, content);
-    manifestTest?.abort();
-    updateWorkflowTestMenu();
-    if (!sourceDraft) source.value = updated;
-    if (result.name !== entry && openedExample) {
-      openedExample = undefined;
-      for (const button of document.querySelectorAll('.example')) button.setAttribute('aria-pressed', 'false');
-    }
-    titlePatchWindow(rootWindow, current);
-    listPatchWindows();
-    projectList();
-    downloadFile(current, updated, 'text/plain');
-  } finally {
-    busy = false;
-  }
-}));
 byId('download-project').addEventListener('click', () => run(async () => {
   if (!await commitOpenText()) return;
   await flushWindowBounds();
