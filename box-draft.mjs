@@ -56,6 +56,7 @@ export class BoxDraft {
     this.shell.append(input);
     input.addEventListener('input', () => {
       this.error?.remove();
+      this.revealCaret = true;
       this.request();
     });
     for (const event of ['select', 'selectionchange', 'focus', 'blur', 'keyup']) {
@@ -167,7 +168,9 @@ export class BoxDraft {
           expected: object?.objectId,
           kind: this.control ? this.kind : undefined,
           type: putItems.get(this.kind)?.textType ?? 1,
-          columns, text: raw,
+          // Pd omits the final empty row. Give it a space for preview only
+          // so the row and its caret are visible before the next keystroke.
+          columns, text: raw?.endsWith('\n') ? raw + ' ' : raw,
         });
         if (!box || this.view.draft !== this || ticket !== this.ticket || this.object !== object ||
             raw !== (this.input?.value ?? null) || columns !== this.columns) return;
@@ -190,6 +193,10 @@ export class BoxDraft {
           }
         }
         this.paint();
+        if (this.revealCaret) {
+          this.revealCaret = false;
+          this.scrollCaretIntoView();
+        }
       } catch (error) {
         if (this.view.draft === this) this.showError(error.message);
       }
@@ -211,6 +218,22 @@ export class BoxDraft {
     this.view.draftExtent = { width: left + width + 56, height: top + height + 48 };
     this.view.sizePlane();
     this.view.drawCords();
+  }
+
+  scrollCaretIntoView() {
+    if (!this.caret || this.caret.hidden) return;
+    const graph = this.view.plane.parentElement;
+    const viewport = graph.getBoundingClientRect();
+    const caret = this.caret.getBoundingClientRect();
+    const left = viewport.left + graph.clientLeft + 4;
+    const top = viewport.top + graph.clientTop + 4;
+    const right = viewport.left + graph.clientLeft + graph.clientWidth - 4;
+    const bottom = viewport.top + graph.clientTop + graph.clientHeight - 4;
+    graph.scrollBy({
+      left: caret.right > right ? caret.right - right : Math.min(0, caret.left - left),
+      top: caret.bottom > bottom ? caret.bottom - bottom : Math.min(0, caret.top - top),
+      behavior: 'instant',
+    });
   }
 
   paint() {
