@@ -4,6 +4,7 @@ import { encodeJSON } from './flow-inputs.mjs';
 import { installPdData } from './pd-edition.mjs';
 import { isPdReceiverName } from './pd-message.mjs';
 import { putItems } from './pd-put.mjs';
+import { createRosettaStoned } from './rosetta-stoned.mjs';
 import { drawingScene } from './scalar-scene.mjs';
 
 function pathSegments(path) {
@@ -73,6 +74,19 @@ export async function createPd({
     },
   });
   const { FS: fs } = module;
+  const rosetta = createRosettaStoned((path) => {
+    const file = fs.analyzePath(path);
+    if (file.exists && fs.isFile(file.object.mode)) return fs.readFile(path, { encoding: 'utf8' });
+  });
+  let rosettaErrors = new Set();
+  module.onPdRosettaTarget = (...args) => {
+    try {
+      return rosetta.target(...args);
+    } catch (error) {
+      if (!rosettaErrors.has(error.message)) print?.(`error: ${error.message}\n`);
+      rosettaErrors.add(error.message);
+    }
+  };
   const decodeData = createDataDecoder(module);
   const call = (name, result, ...types) => module.cwrap(name, result, types);
   const describe = module._pd_browser_describe;
@@ -102,6 +116,7 @@ export async function createPd({
   const editArray = call('pd_browser_array_edit', 'number', 'number', 'number', 'string', 'number', 'number', 'number');
   module._pd_browser_install_hooks();
   module._libpd_init();
+  module._pd_browser_rosetta_setup();
   installPdData(module);
   module._pd_browser_load_vanilla();
   module._libpd_init_audio(inputChannels, outputChannels, sampleRate);
@@ -135,6 +150,8 @@ export async function createPd({
     scalarDrag = scalarFocus = undefined;
     module._libpd_closefile(project.canvas);
     removeTree(fs, project.directory);
+    rosetta.clear();
+    rosettaErrors.clear();
     project = undefined;
   }
 
@@ -358,7 +375,14 @@ export async function createPd({
 
   function saveProject() {
     const source = projectSource();
-    fs.writeFile(`${project.directory}/${project.entry}`, source);
+    const file = `${project.directory}/${project.entry}`;
+    fs.writeFile(file, source);
+    rosetta.clear();
+    const errors = new Set(rosetta.diagnostics(file));
+    for (const error of errors) {
+      if (!rosettaErrors.has(error)) print?.(`error: ${error}\n`);
+    }
+    rosettaErrors = errors;
     return source;
   }
 
@@ -375,7 +399,7 @@ export async function createPd({
     const directory = `/project-${++revision}`;
     const patchDirectory = [directory, ...segments].join('/');
     fs.mkdir(directory);
-    let canvas, graph;
+    let canvas, graph, diagnostics;
     const candidate = { directory, entry, returns: new Map() };
     dialogs.clear();
     try {
@@ -386,6 +410,7 @@ export async function createPd({
         fs.mkdirTree(parent);
         fs.writeFile(`${parent}/${fileName}`, contents);
       }
+      diagnostics = rosetta.diagnostics(`${directory}/${entry}`);
       openingReturns = candidate.returns;
       try {
         canvas = (loadbang ? openFile : openWithoutLoadbang)(name, patchDirectory);
@@ -414,10 +439,16 @@ export async function createPd({
     } catch (error) {
       if (canvas) module._libpd_closefile(canvas);
       removeTree(fs, directory);
+      rosetta.clear();
       throw error;
     }
+    const reported = new Set(rosettaErrors);
     close();
     project = candidate;
+    for (const error of diagnostics) {
+      if (!reported.has(error)) print?.(`error: ${error}\n`);
+    }
+    rosettaErrors = new Set(diagnostics);
     return graph;
   }
 
@@ -809,6 +840,7 @@ export async function createPd({
         throw error;
       }
       project.entry = path;
+      rosetta.clear();
       return fs.readFile(`${parent}/${name}`, { encoding: 'utf8' });
     },
     readFile, readWorkflowOutputs, stageWorkflowFiles, validateWorkflowFiles,
@@ -817,6 +849,7 @@ export async function createPd({
         if (fs.analyzePath(projectFilePath(path)).exists) throw new Error(`A project file or folder already exists at ${path}.`);
       }
       stageProjectFiles(files);
+      rosetta.clear();
     },
     finishDialog(id, selection) {
       const pending = dialogs.get(id);
