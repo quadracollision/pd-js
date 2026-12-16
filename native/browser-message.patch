@@ -1,6 +1,30 @@
 --- a/src/g_text.c
 +++ b/src/g_text.c
-@@ -373,6 +373,9 @@
+@@ -128,3 +128,7 @@
++#ifdef PD_BROWSER
++extern t_binbuf *pd_browser_rosetta_expand(t_canvas *, t_binbuf *);
++#endif
++
+ static void canvas_objtext(t_glist *gl, int xpix, int ypix, int width,
+     int selected, t_binbuf *b)
+ {
+@@ -134,6 +138,15 @@
+     pd_this->pd_newest = 0;
+     canvas_setcurrent((t_canvas *)gl);
+     canvas_getargs(&argc, &argv);
++#ifdef PD_BROWSER
++    t_binbuf *expanded = pd_browser_rosetta_expand((t_canvas *)gl, b);
++    if (expanded)
++    {
++        binbuf_eval(expanded, &pd_objectmaker, argc, argv);
++        binbuf_free(expanded);
++    }
++    else
++#endif
+     binbuf_eval(b, &pd_objectmaker, argc, argv);
+     if (binbuf_getnatom(b))
+     {
+@@ -373,6 +386,9 @@
      t_messresponder m_messresponder;
      t_glist *m_glist;
      t_clock *m_clock;
@@ -10,7 +34,7 @@
  } t_message;
  
  static t_class *messresponder_class;
-@@ -499,13 +502,22 @@
+@@ -499,13 +515,22 @@
              "itemconfigure",
              buf,
              "-width", MESSAGE_CLICK_WIDTH);
@@ -34,7 +58,7 @@
      t_rtext *y = glist_getrtext(x->m_glist, &x->m_text, 0);
      if (glist_isvisible(x->m_glist) && y)
      {
-@@ -577,6 +600,21 @@
+@@ -577,6 +613,21 @@
      else return (t_pd *)&((t_message *)x)->m_messresponder.mr_pd;
  }
  
@@ -56,7 +80,7 @@
  /* ---------------------- the "atom" text item ------------------------ */
  
  #define ATOM_LABELLEFT 0
-@@ -1605,6 +1617,11 @@
+@@ -1605,6 +1630,11 @@
      else if (x->te_type == T_MESSAGE)
      {
          char *tags[] = {tagR, "msg"};
@@ -68,7 +92,7 @@
          corner = ((y2-y1)/4);
          if (corner > 10*glist->gl_zoom)
              corner = 10*glist->gl_zoom; /* looks bad if too big */
-@@ -1613,7 +1630,7 @@
+@@ -1613,7 +1643,7 @@
                  glist_getcanvas(glist), "create", "line",
                  x1, y1,  x2+corner, y1,  x2, y1+corner,  x2, y2-corner,
                  x2+corner, y2,  x1, y2,  x1, y1,

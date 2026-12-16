@@ -10,11 +10,11 @@ export function pdStatements(text) {
   return text.matchAll(/(?:\\[\s\S]|[^\\;])+;|;/g);
 }
 
-function unescapePdAtom(atom) {
+export function unescapePdAtom(atom) {
   return atom.replace(/\\([\s\S])/g, '$1');
 }
 
-function pdStatementTokens(body) {
+export function pdStatementTokens(body) {
   const tokens = body.match(/(?:\\[\s\S]|[^\\\s,;])+|,/g) ?? [];
   const width = tokens.indexOf(',');
   if (width !== -1) tokens.length = width;

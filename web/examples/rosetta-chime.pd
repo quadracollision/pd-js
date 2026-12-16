@@ -1,0 +1,10 @@
+#N canvas 80 80 390 265 12;
+#X obj 40 35 osc~ 523.251;
+#X obj 185 35 osc~ 788;
+#X obj 185 86 *~ 0.3;
+#X obj 40 135 +~;
+#X obj 40 191 outlet~;
+#X connect 0 0 3 0;
+#X connect 1 0 2 0;
+#X connect 2 0 3 1;
+#X connect 3 0 4 0;

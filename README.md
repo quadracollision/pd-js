@@ -31,3 +31,17 @@ To build **First voice** from a blank patch:
 The `~` objects process a continuous audio signal. A message sends a value when you click it. The volume box scales the signal before it reaches the speakers.
 
 This edition includes the browser editor and the Vanilla objects. Desktop binary externals and subprocess objects such as `pd~` require native Pd. The build includes the upstream Pure Data, FreeType, and bundled font license notices under `web/engine/`.
+
+## Rosetta Stoned
+
+Find three Rosetta Stoned examples under **Help**.
+
+- [Imported instruments](https://quadracollision.github.io/pd-js/?example=rosetta-stoned) imports an oscillator and a chime. Start audio and click either Play toggle.
+- [Temperature conversion](https://quadracollision.github.io/pd-js/?example=rosetta-temperature) wires a formula into `[define fahrenheit]` and uses `[fahrenheit]` in two places.
+- [Renamed imports](https://quadracollision.github.io/pd-js/?example=rosetta-renamed-imports) imports `[convert]` from two libraries under the names `[centimeters]` and `[seconds]`.
+
+To define your own name, make an object box such as `[osc~ 440]`, then connect its outlet to a second box containing `[define tone]`. Each new `[tone]` box is its own oscillator, with the same ports and starting frequency. You can wire a Pd abstraction to a definition the same way.
+
+To share definitions, put them in a separate patch such as `instruments.pd`. Add it and any companion abstractions to the project. In the main patch, create `[import instruments.pd]` and place `[tone]` anywhere in that patch, including in subpatches. Imports can use a relative folder path. Use `[import instruments.pd only tone]` to select names or `[import instruments.pd rename tone lead]` to bring in one name under a different spelling.
+
+Definition changes apply to newly created boxes. Reopen the patch to apply them to existing boxes. Save a project ZIP to keep the main patch and its companions together. Rosetta Stoned uses ordinary `.pd` patch text and runs in this browser build.

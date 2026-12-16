@@ -1,0 +1,10 @@
+#N canvas 80 80 590 305 12;
+#X text 36 28 Wire an object's outlet to define a reusable name.;
+#X obj 36 90 osc~ 130.813;
+#X obj 36 145 define c3;
+#X obj 270 90 rosetta-chime;
+#X obj 270 145 define chime;
+#X text 36 211 c3 names a configured Pd object.;
+#X text 36 234 chime names an instance of the rosetta-chime.pd abstraction.;
+#X connect 1 0 2 0;
+#X connect 3 0 4 0;
