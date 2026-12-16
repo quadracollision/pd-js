@@ -582,9 +582,14 @@ async function editPatch(operation, args, model = activeWindow) {
       files.set(current, updated);
     }
     if (operation === 'window-bounds') {
-      const previous = model.view.snapshot.geometry;
-      const { width, height } = snapshot.geometry;
-      if (width === previous.width && height === previous.height) {
+      const previous = model.view.snapshot.nodes;
+      // Pd can reposition boxes on canvases with a bottom-aligned coordinate system.
+      const boxesMoved = snapshot.nodes.length !== previous.length || snapshot.nodes.some((node, index) => {
+        const before = previous[index].rect ?? previous[index];
+        const after = node.rect ?? node;
+        return before.x !== after.x || before.y !== after.y;
+      });
+      if (!boxesMoved) {
         model.view.snapshot.geometry = snapshot.geometry;
       } else {
         const selected = model.view.selectedIds;
