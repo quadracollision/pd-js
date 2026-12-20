@@ -614,6 +614,7 @@ export class PatchView {
       if (event.button || event.target.closest('.port')) return;
       if (event.shiftKey) {
         event.preventDefault();
+        this.plane.parentElement.focus({ preventScroll: true });
         this.toggleBox(id);
         return;
       }

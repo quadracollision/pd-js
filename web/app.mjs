@@ -247,7 +247,8 @@ function attachPatchView(model) {
       event.preventDefault();
       model.view.selectCord(undefined);
     }
-    if (event.key === 'Delete' && (selectedIds.length || selectedCord)) {
+    if (['Delete', 'Backspace'].includes(event.key) && (selectedIds.length || selectedCord) &&
+        !event.defaultPrevented && !event.isComposing && !event.target.closest('input, textarea, select, [contenteditable]')) {
       event.preventDefault();
       run(() => selectedCord ? editPatch('wire', [...cordPorts(selectedCord), 0], model) :
         editPatch('clear-selection', [selectedIds], model));
