@@ -206,7 +206,7 @@ function attachPatchView(model) {
       scalarKey: (path, key) => pointer('scalarKey', [model.path, layerIndices(path), key]),
       widgetEvent: (id, path, ...args) => pointer('widgetEvent', [model.path, layerIndices(path), id, ...args]),
       select: () => { if (activeWindow === model) reflectEditMenu(); },
-      wiring: () => report('Select an inlet to connect or disconnect the cord.'),
+      wiring: () => report('Connect to an inlet. Press Escape to cancel.'),
       edit: (operation, args) => run(() => editPatch(operation, args, model)),
       canEditText,
       preview: (geometry) => patchWindows.get(model.key) === model
@@ -243,6 +243,11 @@ function attachPatchView(model) {
       return;
     }
     if (!edit) return;
+    if (event.key === 'Escape' && model.view.wiring) {
+      event.preventDefault();
+      model.view.cancelWire();
+      return;
+    }
     if (event.key === 'Escape' && selectedCord) {
       event.preventDefault();
       model.view.selectCord(undefined);
