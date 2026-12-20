@@ -1,5 +1,0 @@
-#N canvas 80 80 355 180 12;
-#X text 36 24 Convert minutes to seconds.;
-#X obj 36 65 * 60;
-#X obj 36 111 define convert;
-#X connect 1 0 2 0;

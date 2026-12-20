@@ -1,5 +1,0 @@
-#N canvas 80 80 475 225 12;
-#X text 36 25 The number sets how long the pluck fades in milliseconds.;
-#X obj 36 88 rosetta-pluck-voice 180;
-#X obj 36 145 define soft-pluck;
-#X connect 1 0 2 0;
