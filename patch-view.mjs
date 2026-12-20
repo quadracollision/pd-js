@@ -35,9 +35,14 @@ function addPorts(node, count, placement, edit, select) {
     port.style.left = count > 1 ? `calc((100% - var(--port-width)) * ${index / (count - 1)})` : '0';
     if (edit) {
       port.setAttribute('aria-label', `${placement} ${index + 1} of ${node.getAttribute('aria-label')}`);
+      if (placement === 'outlet') {
+        port.addEventListener('pointerdown', (event) => {
+          if (event.button === 0 && event.isPrimary) select(index, port, event);
+        });
+      }
       port.addEventListener('click', (event) => {
         event.stopPropagation();
-        select(index, port);
+        if (placement !== 'outlet' || event.detail === 0) select(index, port);
       });
     }
     node.append(port);
@@ -61,10 +66,15 @@ export class PatchView {
     plane.addEventListener('pointermove', (event) => {
       this.pointer = this.pointAt(event);
       if (this.draft?.floating) this.moveDraft(this.pointer);
+      if (this.wiring && (this.wiring.pointerId === undefined || this.wiring.pointerId === event.pointerId)) {
+        this.wiring.point = this.pointer;
+        this.queueCordPreview();
+      }
     });
     plane.addEventListener('pointerdown', (event) => {
       this.blockDraftClick = false;
       this.leaveDraft(event);
+      if (event.button === 0 && !event.defaultPrevented && !event.target.closest('.port')) this.cancelWire();
       if (this.edit && !this.draft && this.bounds && !event.defaultPrevented && event.button === 0 &&
           !event.target.closest('.pd-node')) {
         const cord = !event.altKey && this.cordAt(this.pointAt(event));
@@ -75,6 +85,25 @@ export class PatchView {
         } else this.beginRegion(event);
       }
     }, true);
+    plane.addEventListener('pointerup', (event) => {
+      if (this.wiring?.pointerId !== event.pointerId) return;
+      this.wiring.pointerId = undefined;
+      const port = document.elementFromPoint(event.clientX, event.clientY)?.closest('.port');
+      if (port === this.wiring.port) return;
+      const node = port?.closest('.pd-node');
+      const id = Number(node?.dataset.id);
+      if (port?.classList.contains('inlet') && this.elements.get(id) === node) {
+        const index = [...node.querySelectorAll(':scope > .inlet')].indexOf(port);
+        this.wire(id, 'inlet', index, port);
+      } else {
+        this.cancelWire();
+      }
+    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      plane.addEventListener(type, (event) => {
+        if (this.wiring?.pointerId === event.pointerId) this.cancelWire();
+      });
+    }
     plane.addEventListener('click', (event) => {
       if (!this.blockDraftClick || event.detail === 0) return;
       this.blockDraftClick = false;
@@ -86,6 +115,7 @@ export class PatchView {
   dispose() {
     this.endDraft(this.draft);
     this.endRegion?.();
+    cancelAnimationFrame(this.cordPreviewFrame);
     this.resize.disconnect();
   }
 
@@ -584,18 +614,36 @@ export class PatchView {
     }
   }
 
-  wire(id, type, index, port) {
+  queueCordPreview() {
+    if (this.cordPreviewFrame !== undefined) return;
+    this.cordPreviewFrame = requestAnimationFrame(() => {
+      this.cordPreviewFrame = undefined;
+      this.drawCords();
+    });
+  }
+
+  cancelWire() {
+    if (!this.wiring) return;
+    const { port, pointerId } = this.wiring;
+    this.wiring = undefined;
+    port.classList.remove('armed');
+    if (pointerId !== undefined && port.hasPointerCapture(pointerId)) port.releasePointerCapture(pointerId);
+    this.drawCords();
+  }
+
+  wire(id, type, index, port, event) {
     if (type === 'outlet') {
-      this.wiring?.port.classList.remove('armed');
-      this.wiring = { id, index, port };
+      this.cancelWire();
+      this.wiring = { id, index, port, pointerId: event?.pointerId, point: event && this.pointAt(event) };
+      if (event) port.setPointerCapture(event.pointerId);
       port.classList.add('armed');
       this.actions.wiring();
+      this.drawCords();
     } else if (this.wiring) {
-      const { id: from, index: outlet, port: start } = this.wiring;
+      const { id: from, index: outlet } = this.wiring;
       const exists = this.snapshot.cords.some((cord) =>
         cord.from === from && cord.outlet === outlet && cord.to === id && cord.inlet === index);
-      start.classList.remove('armed');
-      this.wiring = undefined;
+      this.cancelWire();
       this.actions.edit('wire', [from, outlet, id, index, Number(!exists)]);
     }
   }
@@ -730,7 +778,7 @@ export class PatchView {
     if (editable) {
       if (!panel && iem === undefined) box.append(label);
       addPorts(box, inlets, 'inlet', true, (index, port) => this.wire(id, 'inlet', index, port));
-      addPorts(box, outlets, 'outlet', true, (index, port) => this.wire(id, 'outlet', index, port));
+      addPorts(box, outlets, 'outlet', true, (index, port, event) => this.wire(id, 'outlet', index, port, event));
       this.prepareMove(box, object);
       return box;
     }
@@ -1055,6 +1103,16 @@ export class PatchView {
       context.fillStyle = cord === this.selectedCord ? styles.getPropertyValue('--accent') : cord.signal ? signal : control;
       const source = boxOrigin(this.snapshot.nodes[cord.from]);
       paintTkLine(context, endpoints, (cord.signal ? 2 : 1) * (source.zoom || 1));
+    }
+    if (this.wiring?.point && this.wiring.port.isConnected) {
+      const plane = this.plane.getBoundingClientRect();
+      const port = this.wiring.port.getBoundingClientRect();
+      const { x, y } = this.wiring.point;
+      context.fillStyle = styles.getPropertyValue('--accent');
+      paintTkLine(context, [
+        port.left + port.width / 2 - plane.left, port.bottom - plane.top,
+        x - this.bounds.left, y - this.bounds.top,
+      ], 2);
     }
   }
 }
