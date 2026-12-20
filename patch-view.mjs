@@ -1,5 +1,5 @@
 import { paintArrays } from './array-plot.mjs';
-import { BoxDraft } from './box-draft.mjs';
+import { BoxDraft } from './box-draft.mjs?v=f84eb00';
 import { graphAxisLabels } from './graph-axes.mjs';
 import { drawingTextOffset, scalarSize } from './scalar-scene.mjs';
 import { paintTkLine } from './tk-shapes.mjs';
